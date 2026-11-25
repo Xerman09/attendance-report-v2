@@ -34,15 +34,12 @@
       <div class="filters">
         <div class="field">
           <label>Department</label>
-          <select v-model.number="deptId">
-            <option
-                v-for="d in departments"
-                :key="d.department_id"
-                :value="d.department_id"
-            >
-              {{ d.department_name }}
-            </option>
-          </select>
+          <SearchableSelect
+            v-model="deptId"
+            placeholder="Select department…"
+            search-placeholder="Search department..."
+            :options="departments.map((d) => ({ value: Number(d.department_id), label: d.department_name }))"
+          />
         </div>
 
         <div class="field">

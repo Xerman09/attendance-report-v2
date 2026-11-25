@@ -128,10 +128,15 @@
               </td>
 
               <td>
-                <select class="status-select" v-model="edit[r._key].status">
-                  <option value="approved">approved</option>
-                  <option value="rejected">rejected</option>
-                </select>
+                <SearchableSelect
+                  v-model="edit[r._key].status"
+                  size="compact"
+                  search-placeholder="Search status..."
+                  :options="[
+                    { value: 'approved', label: 'approved' },
+                    { value: 'rejected', label: 'rejected' },
+                  ]"
+                />
               </td>
 
               <td class="actions">

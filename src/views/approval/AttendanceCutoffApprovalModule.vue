@@ -52,10 +52,14 @@
         <div class="controls-top">
           <div class="field">
             <label>Cutoff</label>
-<select v-model="cutoff">
-  <option value="26-10">26 - 10</option>
-  <option value="11-25">11 - 25</option>
-</select>
+            <SearchableSelect
+              v-model="cutoff"
+              search-placeholder="Search cutoff..."
+              :options="[
+                { value: '26-10', label: '26 - 10' },
+                { value: '11-25', label: '11 - 25' },
+              ]"
+            />
           </div>
 
           <div class="field">
@@ -65,12 +69,18 @@
 
           <div class="field">
             <label>Department</label>
-            <select v-model.number="departmentId">
-              <option :value="0">All Departments</option>
-              <option v-for="d in departments" :key="d.department_id" :value="d.department_id">
-                {{ d.department_name }} (#{{ d.department_id }})
-              </option>
-            </select>
+            <SearchableSelect
+              v-model="departmentId"
+              placeholder="All Departments"
+              search-placeholder="Search department..."
+              :options="[
+                { value: 0, label: 'All Departments' },
+                ...departments.map((d) => ({
+                  value: Number(d.department_id),
+                  label: `${d.department_name} (#${d.department_id})`,
+                })),
+              ]"
+            />
           </div>
 
           <div class="field field--btn">
@@ -380,10 +390,16 @@
         log: {{ r.log_approve_status || "—" }}
     </span>
 
-    <select class="status-select-inline" v-model="edit[r._key].status" @click.stop>
-        <option value="approved">Approved</option>
-        <option value="rejected">Rejected</option>
-    </select>
+    <SearchableSelect
+      v-model="edit[r._key].status"
+      size="pill"
+      search-placeholder="Search status..."
+      :options="[
+        { value: 'approved', label: 'Approved' },
+        { value: 'rejected', label: 'Rejected' },
+      ]"
+      @click.stop
+    />
   </div>
 </div>
 

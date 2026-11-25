@@ -20,36 +20,43 @@
 
         <div class="field">
           <label>Status</label>
-          <select v-model="presentFilter">
-            <option value="all">All</option>
-            <option value="present">Present</option>
-            <option value="not_present">Not Present</option>
-            <option value="absent">Absent</option>
-            <option value="rest_day">Rest Day</option>
-          </select>
+          <SearchableSelect
+            v-model="presentFilter"
+            search-placeholder="Search status..."
+            :options="[
+              { value: 'all', label: 'All' },
+              { value: 'present', label: 'Present' },
+              { value: 'not_present', label: 'Not Present' },
+              { value: 'absent', label: 'Absent' },
+              { value: 'rest_day', label: 'Rest Day' },
+            ]"
+          />
         </div>
 
         <div class="field">
           <label>Punctuality</label>
-          <select v-model="punctualityFilter">
-            <option value="all">All</option>
-            <option value="on_time">On Time</option>
-            <option value="late">Late</option>
-          </select>
+          <SearchableSelect
+            v-model="punctualityFilter"
+            search-placeholder="Search punctuality..."
+            :options="[
+              { value: 'all', label: 'All' },
+              { value: 'on_time', label: 'On Time' },
+              { value: 'late', label: 'Late' },
+            ]"
+          />
         </div>
 
         <div class="field">
           <label>Department</label>
-          <select v-model.number="deptFilter">
-            <option :value="0">All</option>
-            <option
-                v-for="d in departments"
-                :key="d.department_id"
-                :value="d.department_id"
-            >
-              {{ d.department_name }}
-            </option>
-          </select>
+          <SearchableSelect
+            v-model="deptFilter"
+            placeholder="All"
+            search-placeholder="Search department..."
+            :options="[
+              { value: 0, label: 'All' },
+              ...departments.map((d) => ({ value: Number(d.department_id), label: d.department_name })),
+            ]"
+          />
         </div>
 
         <div class="field field--search">

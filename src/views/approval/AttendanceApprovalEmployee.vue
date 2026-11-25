@@ -52,27 +52,35 @@
         <div class="controls-top">
           <div class="field field--dept">
             <label>Department</label>
-            <select v-model.number="selectedDepartmentId">
-              <option :value="0">All Departments</option>
-              <option v-for="d in departments" :key="d.department_id" :value="d.department_id">
-                {{ d.department_name }} ({{ d.department_id }})
-              </option>
-            </select>
+            <SearchableSelect
+              v-model="selectedDepartmentId"
+              placeholder="All Departments"
+              search-placeholder="Search department..."
+              :options="[
+                { value: 0, label: 'All Departments' },
+                ...departments.map((d) => ({
+                  value: Number(d.department_id),
+                  label: `${d.department_name} (${d.department_id})`,
+                })),
+              ]"
+            />
           </div>
 
           <div class="field field--employee">
             <label>Employee</label>
-            <select v-model.number="selectedEmployeeId">
-              <option :value="0">Select employee…</option>
-              <option 
-                v-for="u in usersFiltered" 
-                :key="u.user_id" 
-                :value="u.user_id"
-                :style="!isActiveUser(u) ? { backgroundColor: '#fef2f2', color: '#991b1b' } : {}"
-              >
-                {{ formatUserLabel(u) }}
-              </option>
-            </select>
+            <SearchableSelect
+              v-model="selectedEmployeeId"
+              placeholder="Select employee…"
+              search-placeholder="Search employee..."
+              :options="[
+                { value: 0, label: 'Select employee…' },
+                ...usersFiltered.map((u) => ({
+                  value: Number(u.user_id),
+                  label: formatUserLabel(u),
+                  style: !isActiveUser(u) ? { backgroundColor: '#fef2f2', color: '#991b1b' } : null,
+                })),
+              ]"
+            />
           </div>
 
           <div class="field field--search">
@@ -193,10 +201,15 @@
 
                 <!-- Editable status -->
                 <td>
-                  <select class="status-select" v-model="edit[r._key].status">
-                    <option value="approved">approved</option>
-                    <option value="rejected">rejected</option>
-                  </select>
+                  <SearchableSelect
+                    v-model="edit[r._key].status"
+                    size="compact"
+                    search-placeholder="Search status..."
+                    :options="[
+                      { value: 'approved', label: 'approved' },
+                      { value: 'rejected', label: 'rejected' },
+                    ]"
+                  />
                 </td>
 
                 <!-- Actions -->

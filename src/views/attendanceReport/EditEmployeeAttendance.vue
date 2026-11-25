@@ -54,17 +54,19 @@
         <div class="controls-top">
           <div class="field field--employee">
             <label>Employee</label>
-            <select v-model.number="selectedEmployeeId">
-              <option :value="0">Select employee…</option>
-              <option 
-                v-for="u in filteredActiveUsers" 
-                :key="u.user_id" 
-                :value="u.user_id"
-                :style="!isActiveUser(u) ? { backgroundColor: '#fef2f2', color: '#991b1b' } : {}"
-              >
-                {{ formatUserLabel(u) }}
-              </option>
-            </select>
+            <SearchableSelect
+              v-model="selectedEmployeeId"
+              placeholder="Select employee…"
+              search-placeholder="Search employee..."
+              :options="[
+                { value: 0, label: 'Select employee…' },
+                ...filteredActiveUsers.map((u) => ({
+                  value: Number(u.user_id),
+                  label: formatUserLabel(u),
+                  style: !isActiveUser(u) ? { backgroundColor: '#fef2f2', color: '#991b1b' } : null,
+                })),
+              ]"
+            />
           </div>
 
           <div class="field field--search">
@@ -86,10 +88,15 @@
         <div class="controls-bottom">
           <div class="field">
             <label>Cutoff</label>
-            <select v-model="cutoff" :disabled="!selectedEmployeeId">
-              <option value="26-10">26 - 10</option>
-              <option value="11-25">11 - 25</option>
-            </select>
+            <SearchableSelect
+              v-model="cutoff"
+              :disabled="!selectedEmployeeId"
+              search-placeholder="Search cutoff..."
+              :options="[
+                { value: '26-10', label: '26 - 10' },
+                { value: '11-25', label: '11 - 25' },
+              ]"
+            />
           </div>
 
           <div class="field">

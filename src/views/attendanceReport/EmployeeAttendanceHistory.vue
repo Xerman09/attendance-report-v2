@@ -76,21 +76,31 @@
         </div>
         <div class="field">
           <label>Quick Filter</label>
-          <select v-model="quickSelect" @change="applyQuickDropdown">
-            <option value="">— Select —</option>
-            <option value="0">Yesterday</option>
-            <option value="7">7 Days</option>
-            <option value="14">14 Days</option>
-            <option value="30">30 Days</option>
-          </select>
+          <SearchableSelect
+            v-model="quickSelect"
+            placeholder="— Select —"
+            search-placeholder="Search range..."
+            :options="[
+              { value: '', label: '— Select —' },
+              { value: '0', label: 'Yesterday' },
+              { value: '7', label: '7 Days' },
+              { value: '14', label: '14 Days' },
+              { value: '30', label: '30 Days' },
+            ]"
+            @change="applyQuickDropdown"
+          />
         </div>
         <div class="field">
           <label>Status</label>
-          <select v-model="statusFilter">
-            <option value="All">All</option>
-            <option value="Present">Present</option>
-            <option value="Absent">Absent</option>
-          </select>
+          <SearchableSelect
+            v-model="statusFilter"
+            search-placeholder="Search status..."
+            :options="[
+              { value: 'All', label: 'All' },
+              { value: 'Present', label: 'Present' },
+              { value: 'Absent', label: 'Absent' },
+            ]"
+          />
         </div>
 
         <!-- Show Rest Day toggle -->

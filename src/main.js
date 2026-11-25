@@ -15,6 +15,7 @@ import ManageApprovedAttendanceDaily from "./views/approval/AttendanceApprovalDa
 import ManegeAttendanceCutoffApprovalModule from "./views/approval/AttendanceCutoffApprovalModule.vue";
 
 import Employees from "./views/wageManagement/Employees.vue";
+import SearchableSelect from "./components/SearchableSelect.vue";
 import "./styles.css";
 const routes = [
   { path: "/", redirect: { name: "todays-attendance" } },
@@ -96,4 +97,6 @@ router.afterEach((to) => {
     ? `${to.meta.title} — Attendance Report`
     : "Attendance Report";
 });
-createApp(App).use(router).mount("#app");
+const app = createApp(App);
+app.component("SearchableSelect", SearchableSelect);
+app.use(router).mount("#app");

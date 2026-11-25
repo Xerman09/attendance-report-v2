@@ -7,18 +7,17 @@
           class="toolbar no-print"
           style="display: flex; gap: 12px; flex-wrap: wrap; align-items: end"
       >
-        <div>
+        <div style="min-width: 200px">
           <label>Department</label>
-          <select v-model.number="department">
-            <option :value="0">All</option>
-            <option
-                v-for="d in departments"
-                :key="d.department_id"
-                :value="d.department_id"
-            >
-              {{ d.department_name }}
-            </option>
-          </select>
+          <SearchableSelect
+            v-model="department"
+            placeholder="All"
+            search-placeholder="Search department..."
+            :options="[
+              { value: 0, label: 'All' },
+              ...departments.map((d) => ({ value: Number(d.department_id), label: d.department_name })),
+            ]"
+          />
         </div>
         <div style="min-width: 260px; flex: 1">
           <label>Search Employee</label>
