@@ -177,7 +177,19 @@
                 <td>{{ r.lateMinutes != null ? minutesToHHMM(r.lateMinutes) : "-" }}</td>
                 <td>{{ r.undertimeMinutes != null ? minutesToHHMM(r.undertimeMinutes) : "-" }}</td>
                 <td>
-                  <span class="chip" :class="statusChip(r.status)">{{ r.status }}</span>
+                  <div class="status-cell">
+                    <span class="chip" :class="statusChip(r.status)">{{ r.status }}</span>
+                    <button
+                      v-if="r.leaveInfo"
+                      type="button"
+                      class="chip chip-clickable"
+                      :class="r.leaveInfo.chipClass"
+                      :title="`View leave details (${r.leaveInfo.leave.leave_type || 'Leave'} - ${r.leaveInfo.leave.status || 'Unknown'})`"
+                      @click="openLeaveModal(r.leaveInfo.leave)"
+                    >
+                      {{ r.leaveInfo.label }}
+                    </button>
+                  </div>
                 </td>
 
                 <!-- ✅ Miggle badge + dropdown trigger -->
@@ -324,6 +336,46 @@
         />
       </div>
     </div>
+    <!-- Leave Details Modal -->
+    <div v-if="showLeaveModal" class="leave-modal-backdrop no-print" @click="closeLeaveModal">
+      <div class="leave-modal" @click.stop>
+        <div class="leave-modal-header">
+          <h3>Leave Details</h3>
+          <button type="button" class="leave-modal-close" aria-label="Close" @click="closeLeaveModal">
+            &times;
+          </button>
+        </div>
+        <div class="leave-modal-body" v-if="selectedLeave">
+          <div class="leave-detail-row">
+            <strong>Type:</strong>
+            <span style="text-transform: capitalize;">{{ selectedLeave.leave_type || "N/A" }}</span>
+          </div>
+          <div class="leave-detail-row">
+            <strong>Start:</strong> {{ selectedLeave.leave_start || "—" }}
+          </div>
+          <div class="leave-detail-row">
+            <strong>End:</strong> {{ selectedLeave.leave_end || selectedLeave.leave_start || "—" }}
+          </div>
+          <div class="leave-detail-row">
+            <strong>Total Days:</strong> {{ selectedLeave.total_days ?? "—" }}
+          </div>
+          <div class="leave-detail-row">
+            <strong>Status:</strong>
+            <span class="chip" :class="leaveStatusChipClass(selectedLeave.status)" style="text-transform: capitalize;">
+              {{ selectedLeave.status || "Unknown" }}
+            </span>
+          </div>
+          <div class="leave-detail-row">
+            <strong>Reason:</strong>
+            <p class="leave-detail-box">{{ selectedLeave.reason || "N/A" }}</p>
+          </div>
+          <div class="leave-detail-row" v-if="selectedLeave.remarks">
+            <strong>Remarks:</strong>
+            <p class="leave-detail-box">{{ selectedLeave.remarks }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -341,6 +393,7 @@ import {
   fetchOnCallSchedules,
   fetchGeotags,
   fetchGeneralSettings,
+  fetchLeaveRequests,
   getDirectImageUrl,
   isFlexibleScheduleUser,
 } from "../../services/api";
@@ -408,7 +461,81 @@ const onCallSchedules = ref([]);
 
 const geotags = ref([]);
 const generalSettings = ref([]);
+const leaves = ref([]);
 const geoOpen = ref({}); // { [logId: string]: boolean }
+
+const selectedLeave = ref(null);
+const showLeaveModal = ref(false);
+
+function openLeaveModal(leave) {
+  selectedLeave.value = leave;
+  showLeaveModal.value = true;
+}
+function closeLeaveModal() {
+  showLeaveModal.value = false;
+  selectedLeave.value = null;
+}
+
+function leaveStatusChipClass(status) {
+  const s = String(status || "").toLowerCase().trim();
+  if (s === "approved") return "chip-leave-approved";
+  if (s === "pending") return "chip-warn";
+  if (s === "rejected" || s === "declined" || s === "disapproved") return "chip-danger";
+  return "chip-muted";
+}
+
+const userLeaves = computed(() =>
+  (leaves.value || []).filter((l) => Number(l.user_id) === Number(userId))
+);
+
+function getLeaveForDate(ymdISO) {
+  if (!ymdISO || !userLeaves.value.length) return null;
+  const target = dayjs(String(ymdISO), "YYYY-MM-DD").startOf("day");
+  if (!target.isValid()) return null;
+
+  const matches = [];
+  for (const lv of userLeaves.value) {
+    if (!lv.leave_start) continue;
+    const start = dayjs(String(lv.leave_start), "YYYY-MM-DD").startOf("day");
+    const end = lv.leave_end
+      ? dayjs(String(lv.leave_end), "YYYY-MM-DD").endOf("day")
+      : start.endOf("day");
+    if (!start.isValid() || !end.isValid()) continue;
+
+    if (
+      (target.isAfter(start, "day") || target.isSame(start, "day")) &&
+      (target.isBefore(end, "day") || target.isSame(end, "day"))
+    ) {
+      matches.push(lv);
+    }
+  }
+
+  if (!matches.length) return null;
+
+  const rank = (s) => {
+    const v = String(s || "").toLowerCase().trim();
+    if (v === "approved") return 0;
+    if (v === "pending") return 1;
+    if (v === "rejected" || v === "declined" || v === "disapproved") return 2;
+    return 3;
+  };
+  matches.sort((a, b) => rank(a.status) - rank(b.status));
+
+  const lv = matches[0];
+  const st = String(lv.status || "").toLowerCase().trim();
+  let label = "Leave";
+  if (st === "approved") label = "Leave (Approved)";
+  else if (st === "pending") label = "Leave (Pending)";
+  else if (st === "rejected" || st === "declined" || st === "disapproved") label = "Leave (Rejected)";
+  else if (st) label = `Leave (${st.charAt(0).toUpperCase() + st.slice(1)})`;
+
+  return {
+    label,
+    status: st,
+    chipClass: leaveStatusChipClass(st),
+    leave: lv,
+  };
+}
 
 const fromDate = ref("");
 const toDate = ref("");
@@ -742,6 +869,7 @@ const rows = computed(() => {
       overtimeMinutes: isOff ? null : baseStat.overtimeMinutes,
       overtime_fmt: isOff ? "" : (baseStat.overtimeMinutes || 0) >= 90 ? minutesToHHMM(baseStat.overtimeMinutes) : "0",
       status: finalStatus,
+      leaveInfo: getLeaveForDate(dayISO),
     };
   });
 
@@ -853,6 +981,9 @@ const printDetails = () => {
         table{width:100%;border-collapse:collapse;font-size:12px}
         th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top}
         thead th{background:#f3f4f6}
+        .status-cell{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
+        .chip{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid #d1d5db;background:#fff;color:#111827}
+        .no-print{display:none!important}
         @page { size: A4; margin: 14mm; }
       </style></head><body>
       <h1>Employee Attendance</h1>
@@ -875,7 +1006,7 @@ const printDetails = () => {
 const quickSelect = ref("");
 
 onMounted(async () => {
-  const [u, s, a, d, ocList, ocScheds, g, gs] = await Promise.all([
+  const [u, s, a, d, ocList, ocScheds, g, gs, lv] = await Promise.all([
     fetchUsers(),
     fetchSchedules(),
     fetchAttendance(),
@@ -884,6 +1015,7 @@ onMounted(async () => {
     fetchOnCallSchedules(),
     fetchGeotags(),
     fetchGeneralSettings(),
+    fetchLeaveRequests().catch(() => []),
   ]);
 
   users.value = u;
@@ -894,6 +1026,7 @@ onMounted(async () => {
   onCallSchedules.value = ocScheds;
   geotags.value = g;
   generalSettings.value = gs;
+  leaves.value = lv;
 
   const y = dayjs().subtract(1, "day");
   toDate.value = y.format("YYYY-MM-DD");
@@ -1578,6 +1711,99 @@ select:focus {
   background: #f3f4f6;
   color: #374151;
   border-color: #e5e7eb;
+}
+.chip-leave-approved {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+.status-cell {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip-clickable {
+  width: auto !important;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+.chip-clickable:hover {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+
+/* Leave Details Modal */
+.leave-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 16px;
+}
+.leave-modal {
+  background: #fff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 480px;
+  padding: 20px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.leave-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+.leave-modal-header h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #111827;
+}
+.leave-modal-close {
+  width: 30px !important;
+  height: 30px;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: #6b7280;
+  font-size: 22px;
+  line-height: 1;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.leave-modal-close:hover {
+  background: #f3f4f6 !important;
+  color: #111827;
+}
+.leave-detail-row {
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: #374151;
+}
+.leave-detail-row strong {
+  color: #111827;
+  margin-right: 6px;
+}
+.leave-detail-box {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  background: #f9fafb;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  border: 1px solid #e5e7eb;
 }
 
 /* Helpers */
