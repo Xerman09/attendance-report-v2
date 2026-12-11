@@ -164,6 +164,11 @@ export const fetchLeaveRequests = async () => {
   return data?.data ?? [];
 };
 
+export const fetchUndertimeRequests = async () => {
+  const { data } = await api.get("/items/undertime_request?limit=-1");
+  return data?.data ?? [];
+};
+
 /* ---------- WRITE ---------- */
 
 export const updateAttendanceLog = async (logId, payload) => {

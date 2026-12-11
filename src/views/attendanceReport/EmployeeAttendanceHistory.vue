@@ -178,7 +178,11 @@
                 <td>{{ r.undertimeMinutes != null ? minutesToHHMM(r.undertimeMinutes) : "-" }}</td>
                 <td>
                   <div class="status-cell">
-                    <span class="chip" :class="statusChip(r.status)">{{ r.status }}</span>
+                    <span
+                      v-if="!(r.status === 'Absent' && r.leaveInfo)"
+                      class="chip"
+                      :class="statusChip(r.status)"
+                    >{{ r.status }}</span>
                     <button
                       v-if="r.leaveInfo"
                       type="button"
@@ -188,6 +192,16 @@
                       @click="openLeaveModal(r.leaveInfo.leave)"
                     >
                       {{ r.leaveInfo.label }}
+                    </button>
+                    <button
+                      v-if="r.undertimeInfo"
+                      type="button"
+                      class="chip chip-clickable"
+                      :class="r.undertimeInfo.chipClass"
+                      :title="`View undertime details (${r.undertimeInfo.undertime.status || 'Unknown'})`"
+                      @click="openUndertimeModal(r.undertimeInfo.undertime)"
+                    >
+                      {{ r.undertimeInfo.label }}
                     </button>
                   </div>
                 </td>
@@ -376,6 +390,46 @@
         </div>
       </div>
     </div>
+
+    <!-- Undertime Details Modal -->
+    <div v-if="showUndertimeModal" class="leave-modal-backdrop no-print" @click="closeUndertimeModal">
+      <div class="leave-modal" @click.stop>
+        <div class="leave-modal-header">
+          <h3>Undertime Details</h3>
+          <button type="button" class="leave-modal-close" aria-label="Close" @click="closeUndertimeModal">
+            &times;
+          </button>
+        </div>
+        <div class="leave-modal-body" v-if="selectedUndertime">
+          <div class="leave-detail-row">
+            <strong>Date:</strong> {{ selectedUndertime.request_date || "—" }}
+          </div>
+          <div class="leave-detail-row">
+            <strong>Scheduled Time Out:</strong> {{ selectedUndertime.sched_timeout ? prettyHHMM(selectedUndertime.sched_timeout) : "—" }}
+          </div>
+          <div class="leave-detail-row">
+            <strong>Actual Time Out:</strong> {{ selectedUndertime.actual_timeout ? prettyHHMM(selectedUndertime.actual_timeout) : "—" }}
+          </div>
+          <div class="leave-detail-row">
+            <strong>Duration:</strong> {{ selectedUndertime.duration_minutes != null ? minutesToHHMM(selectedUndertime.duration_minutes) : "—" }}
+          </div>
+          <div class="leave-detail-row">
+            <strong>Status:</strong>
+            <span class="chip" :class="undertimeStatusChipClass(selectedUndertime.status)" style="text-transform: capitalize;">
+              {{ selectedUndertime.status || "Unknown" }}
+            </span>
+          </div>
+          <div class="leave-detail-row">
+            <strong>Reason:</strong>
+            <p class="leave-detail-box">{{ selectedUndertime.reason || "N/A" }}</p>
+          </div>
+          <div class="leave-detail-row" v-if="selectedUndertime.remarks">
+            <strong>Remarks:</strong>
+            <p class="leave-detail-box">{{ selectedUndertime.remarks }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -394,6 +448,7 @@ import {
   fetchGeotags,
   fetchGeneralSettings,
   fetchLeaveRequests,
+  fetchUndertimeRequests,
   getDirectImageUrl,
   isFlexibleScheduleUser,
 } from "../../services/api";
@@ -462,10 +517,13 @@ const onCallSchedules = ref([]);
 const geotags = ref([]);
 const generalSettings = ref([]);
 const leaves = ref([]);
+const undertimeRequests = ref([]);
 const geoOpen = ref({}); // { [logId: string]: boolean }
 
 const selectedLeave = ref(null);
 const showLeaveModal = ref(false);
+const selectedUndertime = ref(null);
+const showUndertimeModal = ref(false);
 
 function openLeaveModal(leave) {
   selectedLeave.value = leave;
@@ -474,6 +532,63 @@ function openLeaveModal(leave) {
 function closeLeaveModal() {
   showLeaveModal.value = false;
   selectedLeave.value = null;
+}
+
+function openUndertimeModal(ut) {
+  selectedUndertime.value = ut;
+  showUndertimeModal.value = true;
+}
+function closeUndertimeModal() {
+  showUndertimeModal.value = false;
+  selectedUndertime.value = null;
+}
+
+function undertimeStatusChipClass(status) {
+  const s = String(status || "").toLowerCase().trim();
+  if (s === "approved") return "chip-undertime-approved";
+  if (s === "pending") return "chip-warn";
+  if (s === "rejected" || s === "declined" || s === "disapproved") return "chip-danger";
+  return "chip-muted";
+}
+
+const userUndertimeRequests = computed(() =>
+  (undertimeRequests.value || []).filter((u) => Number(u.user_id) === Number(userId))
+);
+
+function getUndertimeForDate(ymdISO) {
+  if (!ymdISO || !userUndertimeRequests.value.length) return null;
+  const targetStr = String(ymdISO).slice(0, 10);
+
+  const matches = userUndertimeRequests.value.filter((ut) => {
+    if (!ut.request_date) return false;
+    return String(ut.request_date).slice(0, 10) === targetStr;
+  });
+
+  if (!matches.length) return null;
+
+  const rank = (s) => {
+    const v = String(s || "").toLowerCase().trim();
+    if (v === "approved") return 0;
+    if (v === "pending") return 1;
+    if (v === "rejected" || v === "declined" || v === "disapproved") return 2;
+    return 3;
+  };
+  matches.sort((a, b) => rank(a.status) - rank(b.status));
+
+  const ut = matches[0];
+  const st = String(ut.status || "").toLowerCase().trim();
+  let label = "Undertime";
+  if (st === "approved") label = "Undertime (Approved)";
+  else if (st === "pending") label = "Undertime (Pending)";
+  else if (st === "rejected" || st === "declined" || st === "disapproved") label = "Undertime (Rejected)";
+  else if (st) label = `Undertime (${st.charAt(0).toUpperCase() + st.slice(1)})`;
+
+  return {
+    label,
+    status: st,
+    chipClass: undertimeStatusChipClass(st),
+    undertime: ut,
+  };
 }
 
 function leaveStatusChipClass(status) {
@@ -870,6 +985,7 @@ const rows = computed(() => {
       overtime_fmt: isOff ? "" : (baseStat.overtimeMinutes || 0) >= 90 ? minutesToHHMM(baseStat.overtimeMinutes) : "0",
       status: finalStatus,
       leaveInfo: getLeaveForDate(dayISO),
+      undertimeInfo: getUndertimeForDate(dayISO),
     };
   });
 
@@ -1006,7 +1122,7 @@ const printDetails = () => {
 const quickSelect = ref("");
 
 onMounted(async () => {
-  const [u, s, a, d, ocList, ocScheds, g, gs, lv] = await Promise.all([
+  const [u, s, a, d, ocList, ocScheds, g, gs, lv, ut] = await Promise.all([
     fetchUsers(),
     fetchSchedules(),
     fetchAttendance(),
@@ -1016,6 +1132,7 @@ onMounted(async () => {
     fetchGeotags(),
     fetchGeneralSettings(),
     fetchLeaveRequests().catch(() => []),
+    fetchUndertimeRequests().catch(() => []),
   ]);
 
   users.value = u;
@@ -1027,6 +1144,7 @@ onMounted(async () => {
   geotags.value = g;
   generalSettings.value = gs;
   leaves.value = lv;
+  undertimeRequests.value = ut;
 
   const y = dayjs().subtract(1, "day");
   toDate.value = y.format("YYYY-MM-DD");
@@ -1716,6 +1834,11 @@ select:focus {
   background: #eff6ff;
   color: #1d4ed8;
   border-color: #bfdbfe;
+}
+.chip-undertime-approved {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-color: #ddd6fe;
 }
 .status-cell {
   display: inline-flex;
