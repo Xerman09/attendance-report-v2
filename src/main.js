@@ -16,6 +16,9 @@ import ManegeAttendanceCutoffApprovalModule from "./views/approval/AttendanceCut
 
 import Employees from "./views/wageManagement/Employees.vue";
 import SearchableSelect from "./components/SearchableSelect.vue";
+import { session } from "./session";
+import { loadSession } from "./services/auth";
+import { mayOpen } from "./access-levels";
 import "./styles.css";
 const routes = [
   { path: "/", redirect: { name: "todays-attendance" } },
@@ -92,6 +95,17 @@ const routes = [
   }
 ];
 const router = createRouter({ history: createWebHistory(), routes });
+
+// Every screen needs a signed-in user with the screen's level (see access-levels.js); the app's server checks the
+// same level again on every data call. Signed out: the App shows the sign-in form instead of any screen.
+const sessionReady = loadSession();
+router.beforeEach(async (to) => {
+  await sessionReady;
+  if (!session.user) return true;
+  if (mayOpen(to.name, session.level)) return true;
+  return to.name === "todays-attendance" ? false : { name: "todays-attendance" };
+});
+
 router.afterEach((to) => {
   document.title = to.meta?.title
     ? `${to.meta.title} — Attendance Report`

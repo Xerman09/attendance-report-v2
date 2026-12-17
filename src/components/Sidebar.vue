@@ -63,6 +63,7 @@
         </router-link>
 
         <router-link
+            v-if="canEdit"
             class="nav-item child"
             :class="{ active: $route.name === 'edit-attendance' }"
             :to="{ name: 'edit-attendance' }"
@@ -70,6 +71,7 @@
           Edit Attendance
         </router-link>
                 <router-link
+            v-if="canEdit"
             class="nav-item child"
             :class="{ active: $route.name === 'edit-employee-attendance' }"
             :to="{ name: 'edit-employee-attendance' }"
@@ -78,6 +80,7 @@
         </router-link>
       </div>
 
+      <template v-if="canEdit">
       <button
         class="nav-item parent"
         @click="toggleWageManagement"
@@ -117,7 +120,8 @@
           >
             MANAGE APPROVED ATTENDANCE (CUTOFF)
           </router-link>
-        </div> 
+        </div>
+      </template>
 
       
     </nav>
@@ -126,8 +130,12 @@
 
 <script setup>
 import { ref, computed } from "vue";
+import { session } from "../session";
 defineProps({ isOpen: { type: Boolean, default: false } });
 defineEmits(['close']);
+
+// Editing and approval screens are listed only for the edit level (VOS attendance approval menu).
+const canEdit = computed(() => session.level === "edit");
 
 const companyName = import.meta.env.VITE_COMPANY_NAME || "Attendance Report";
 const logoText = computed(() => {

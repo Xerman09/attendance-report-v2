@@ -1,54 +1,61 @@
 // src/services/auth.js
-import { api } from "./api";
+// Sign-in with the VOS email and password. The app's own server checks the password with ERP_SERVER, decides the
+// level from the user's VOS menus, and keeps the session; the page never sees a password field or a key.
+import { session, markSignedIn, markSignedOut } from "../session";
 
-/**
- * "Login" by querying /items/user and comparing plaintext password.
- * - Restricts login to users in a specific department (default: 2, or VITE_DEPARTMENT_ID).
- */
-const ALLOWED_DEPARTMENT_ID = import.meta.env.VITE_DEPARTMENT_ID || 2;
+/** Sends a JSON request to the app's server and returns { status, data }. */
+async function send(method, path, body) {
+    const res = await fetch(path, {
+        method,
+        credentials: "same-origin",
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    return { status: res.status, data };
+}
 
+/** Signs in; returns the signed-in user, or throws an Error with a message to show. */
 export async function login(email, password) {
     if (!email || !password) throw new Error("Email and password are required.");
+    let answer;
+    try {
+        answer = await send("POST", "/auth/login", { email, password });
+    } catch {
+        throw new Error("The attendance app's server cannot be reached.");
+    }
+    if (answer.status !== 200) throw new Error(answer.data?.message || "Sign-in failed.");
+    markSignedIn(answer.data.user, answer.data.level);
+    return answer.data.user;
+}
 
-    // General lookup by email (Directus-style filters)
-    const res = await api.get(
-        "/items/user",
-        {
-            params: {
-                "filter[user_email][_eq]": email,
-                fields: "user_id,user_email,user_password,user_fname,user_lname,user_department",
-                limit: 1,
-            },
+/** Asks the server who is signed in (at start-up); returns the user or null. */
+export async function loadSession() {
+    try {
+        const answer = await send("GET", "/auth/session");
+        if (answer.status === 200) {
+            markSignedIn(answer.data.user, answer.data.level);
+            return answer.data.user;
         }
-    );
-
-    const user = Array.isArray(res?.data?.data) ? res.data.data[0] : res?.data?.data;
-    if (!user) throw new Error("User not found.");
-    if (String(user.user_password) !== String(password)) {
-        throw new Error("Invalid password.");
+    } catch {
+        // server not reachable: treated as signed out; the sign-in form shows the error on the next try
     }
-
-    if (String(user.user_department) !== String(ALLOWED_DEPARTMENT_ID)) {
-        throw new Error("Access denied: User does not belong to the allowed department.");
-    }
-
-    const currentUser = {
-        user_id: user.user_id,
-        user_email: user.user_email,
-        user_fname: user.user_fname,
-        user_lname: user.user_lname,
-        user_department: user.user_department,
-    };
-    localStorage.setItem("CURRENT_USER", JSON.stringify(currentUser));
-    return currentUser;
+    markSignedOut();
+    return null;
 }
 
+/** The signed-in user, or null. */
 export function getCurrentUser() {
-    const raw = localStorage.getItem("CURRENT_USER");
-    if (!raw) return null;
-    try { return JSON.parse(raw); } catch { return null; }
+    return session.user;
 }
 
+/** The signed-in user's level: "view", "edit" or null. */
+export function getLevel() {
+    return session.level;
+}
+
+/** Signs out on the server and on the page. */
 export function logout() {
-    localStorage.removeItem("CURRENT_USER");
+    send("POST", "/auth/logout").catch(() => {});
+    markSignedOut();
 }
