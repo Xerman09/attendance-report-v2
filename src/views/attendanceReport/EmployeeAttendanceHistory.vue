@@ -1344,15 +1344,12 @@ function mapEmbedUrl(g) {
 }
 
 /**
- * Geotag image:
- * - If image_path is a Directus file ID, this will work: /api/assets/:id?access_token=TOKEN
- * - If image_path is a filename, it will still try (some setups accept it).
+ * Geotag image: image_path is a Directus file id; the app's server fetches the file for signed-in users.
  */
 function geotagImageUrl(g) {
   const id = g?.image_path;
   if (!id || id === "null" || id === "undefined") return null;
-  // This matches your working browser-side image logic: access_token in query
-  return `/api/assets/${encodeURIComponent(String(id))}?access_token=rTilKSsclzuQW8WfQWK1ba8wrD_LetNn`;
+  return getDirectImageUrl(id);
 }
 
 /* ---------- Zoom modal (click to zoom) ---------- */
