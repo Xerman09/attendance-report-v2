@@ -1,23 +1,30 @@
 import axios from "axios";
 import dayjs from "dayjs";
+import { markSignedOut } from "../session";
 
-// Accessing environment variables
+// All data goes through the app's own server (server/), which holds the Directus key and checks the signed-in
+// user's level on every call. The page itself holds no key; the session travels in a cookie the page cannot read.
 const BASE_URL = "/api";
-const STATIC_TOKEN = import.meta?.env?.VITE_STATIC_TOKEN || "";
 
 export const api = axios.create({
   baseURL: BASE_URL,
   timeout: 20000,
-  headers: STATIC_TOKEN ? { Authorization: `Bearer ${STATIC_TOKEN}` } : {}
 });
+
+// 401 = the session has ended (signed out elsewhere, timed out, or access removed): show the sign-in again.
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error?.response?.status === 401) markSignedOut();
+    return Promise.reject(error);
+  }
+);
 
 /* ---------- ASSETS / IMAGES ---------- */
 
 export const getDirectImageUrl = (id) => {
   if (!id || id === "null" || id === "undefined") return null;
-  return STATIC_TOKEN 
-    ? `${BASE_URL}/assets/${id}?access_token=${STATIC_TOKEN}`
-    : `${BASE_URL}/assets/${id}`;
+  return `${BASE_URL}/assets/${encodeURIComponent(String(id))}`;
 };
 
 /* ---------- READ ---------- */

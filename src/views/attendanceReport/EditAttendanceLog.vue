@@ -3,7 +3,7 @@
     <!-- ================= LOGIN BOX ================= -->
     <div v-if="!currentUser" class="card login-card">
       <h3 class="title">Login Required</h3>
-      <p class="muted">Sign in using your email and password (validated via <code>/items/user</code>).</p>
+      <p class="muted">Sign in with your VOS email and password.</p>
 
       <div class="login-grid">
         <div class="field">
@@ -157,7 +157,7 @@ import {
 } from "../../services/api";
 import { login, getCurrentUser, logout } from "../../services/auth";
 
-/* ========== LOGIN (via /items/user) ========== */
+/* ========== SIGN-IN (VOS account, checked by the app's server) ========== */
 const email = ref("");
 const password = ref("");
 const authLoading = ref(false);
@@ -168,7 +168,7 @@ async function manualLogin() {
   try {
     authLoading.value = true;
     authError.value = "";
-    const u = await login(email.value, password.value); // checks /items/user
+    const u = await login(email.value, password.value); // checked by the app's server
     currentUser.value = u;
     await bootAfterAuth();
   } catch (e) {

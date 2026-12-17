@@ -976,7 +976,7 @@ function mapEmbedUrl(g) {
 function geotagImageUrl(g) {
   const id = g?.image_path;
   if (!id || id === "null" || id === "undefined") return null;
-  return `/api/assets/${encodeURIComponent(String(id))}?access_token=rTilKSsclzuQW8WfQWK1ba8wrD_LetNn`;
+  return getDirectImageUrl(id);
 }
 
 /* ---------- Zoom modal ---------- */

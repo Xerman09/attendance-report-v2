@@ -4,7 +4,7 @@
     <div v-if="!currentUser" class="card login-card">
       <h3 class="title">Login Required</h3>
       <p class="muted">
-        Sign in using your email and password (validated via <code>/items/user</code>).
+        Sign in with your VOS email and password.
       </p>
 
       <div class="login-grid">
